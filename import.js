@@ -33,12 +33,14 @@ const start = (ibkr, morganStanleyAtWork) => {
 		// add a button next to this addRowButton for importing CSV
 		if (items.ibkr) {
 			const importButton = addRowButton.cloneNode(true);
+			importButton.classList.add('zh-tax-csv-import-button');
 			importButton.querySelector('span').textContent = 'IBKR import';
 			importButton.onclick = () => ibkr.startImport(is_wv);
 			addRowButton.insertAdjacentElement('afterend', importButton);
 		}
 		if (items.morganStanleyAtWork) {
 			const importButton = addRowButton.cloneNode(true);
+			importButton.classList.add('zh-tax-csv-import-button');
 			importButton.querySelector('span').textContent = 'Morgan Stanley At Work import';
 			importButton.onclick = () => morganStanleyAtWork.startImport(is_wv);
 			addRowButton.insertAdjacentElement('afterend', importButton);
