@@ -89,10 +89,11 @@ const performImport = (files, is_wv) => {
     // get ID from current url.
     // Structure is https://zhp.services.zh.ch/app/ZHprivateTax2024/#/${TAXID}/dialogs/securities/securities-detail
     const taxId = document.location.hash.split('/')[1];
-    const taxYear = document.location.pathname.match(/ZHprivateTax(\d{4})/)[1];
-    if (!taxId) {
+    const taxYearMatch = document.location.pathname.match(/ZHprivateTax(\d{4})/);
+    if (!taxId || !taxYearMatch) {
         return;
     }
+    const taxYear = taxYearMatch[1];
     let resolveVesting = undefined;
     const vestingPromise = new Promise(r => { resolveVesting = r });
     let resolveSales = undefined;
@@ -125,4 +126,4 @@ const performImport = (files, is_wv) => {
     })
 }
 
-export { startImport };
+export { startImport, performImport };
