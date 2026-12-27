@@ -10,13 +10,13 @@ const start = (ibkr, morganStanleyAtWork) => {
 	}
 	const is_wv = !!wv_table;
 	const table = is_wv ? wv_table : da1_table;
-	// if the table already contains a import-progress span, then the stuff was already added
-	if (table.querySelector('span#import-progress')) {
+	// if an import-progress span is already present, then the stuff was already added
+	if (document.querySelector('span#import-progress')) {
 		console.log('Import button already added.');
 		return;
 	}
 
-	const addRowButton = document.querySelector('button.add-new-row-button');
+	const addRowButton = table.querySelector('button.add-new-row-button') || document.querySelector('button.add-new-row-button');
 	if (!addRowButton) {
 		console.log('Add row button not found, cannot add import button.');
 		return;
