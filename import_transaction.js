@@ -107,7 +107,6 @@ const enterTransactions = (taxYear, taxId, transactions, is_wv) => {
     importInProgress = true;
     setImportButtonsDisabled(true);
 
-    const table = document.querySelector(`zhp-${(is_wv ? 'securities' : 'da1')}-detail-buy-sell-table`);
     const progressSpan = document.querySelector('span#import-progress');
 
     let chain = Promise.resolve();
@@ -124,7 +123,7 @@ const enterTransactions = (taxYear, taxId, transactions, is_wv) => {
                 }
             });
     }
-	if (taxYear < 2025) {
+	if (Number(taxYear) < 2025) {
 		chain = chain.then(() => document.location.reload());
 	}
 	return chain.catch((err) => {

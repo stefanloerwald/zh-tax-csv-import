@@ -25,6 +25,11 @@ function createMockElement(tagName, { id = '', className = '' } = {}) {
 				return el.className.split(/\s+/).includes(cls);
 			},
 		},
+		removeAttribute(name) {
+			if (name === 'id') {
+				el.id = '';
+			}
+		},
 		textContent: '',
 		children: [],
 		parent: null,
@@ -182,13 +187,15 @@ async function runImportScript({ buttonInsideTable }) {
 test('does not enter an infinite MutationObserver loop when addRowButton is outside table', async () => {
 	const { document } = await runImportScript({ buttonInsideTable: false });
 	assert.equal(document.querySelectorAll('span#import-progress').length, 1);
-	const buttons = document.querySelectorAll('button.add-new-row-button');
+	const buttons = document.querySelectorAll('button');
 	// Original add-row button + IBKR + Morgan Stanley At Work
 	assert.equal(buttons.length, 3);
+	assert.equal(document.querySelectorAll('button.add-new-row-button').length, 1);
 });
 
 test('injects import controls once when addRowButton is inside table', async () => {
 	const { document, table } = await runImportScript({ buttonInsideTable: true });
 	assert.equal(document.querySelectorAll('span#import-progress').length, 1);
-	assert.equal(table.querySelectorAll('button.add-new-row-button').length, 3);
+	assert.equal(table.querySelectorAll('button').length, 3);
+	assert.equal(table.querySelectorAll('button.add-new-row-button').length, 1);
 });
