@@ -18,13 +18,13 @@
         "import.js"
       ],
       "matches": [
-        "https://*.zh.ch/*"
+        "https://zhp.services.zh.ch/*"
       ]
     }
   ],
   "web_accessible_resources": [{
    "matches": [
-    "<all_urls>"
+    "https://zhp.services.zh.ch/*"
     ],
    "resources": [
      "import_transaction.js",
