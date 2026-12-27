@@ -88,7 +88,25 @@ const enterTransaction = async (taxYear, taxId, transaction, is_wv) => {
 	}
 }
 
+let importInProgress = false;
+
+const isImportInProgress = () => importInProgress;
+
+const setImportButtonsDisabled = (disabled) => {
+	const buttons = document.querySelectorAll ? document.querySelectorAll('button.zh-tax-csv-import-button') : [];
+	for (const button of buttons) {
+		button.disabled = disabled;
+	}
+};
+
 const enterTransactions = (taxYear, taxId, transactions, is_wv) => {
+    if (importInProgress) {
+        console.warn('An import is already in progress; ignoring concurrent import request.');
+        return Promise.resolve(false);
+    }
+    importInProgress = true;
+    setImportButtonsDisabled(true);
+
     const table = document.querySelector(`zhp-${(is_wv ? 'securities' : 'da1')}-detail-buy-sell-table`);
     const progressSpan = document.querySelector('span#import-progress');
 
@@ -114,7 +132,10 @@ const enterTransactions = (taxYear, taxId, transactions, is_wv) => {
 		if (progressSpan) {
 			progressSpan.textContent = `Import failed after ${count} of ${transactions.length} transactions: ${err.message}`;
 		}
+	}).finally(() => {
+		importInProgress = false;
+		setImportButtonsDisabled(false);
 	});
 }
 
-export {enterTransactions, enterTransaction, Transaction};
+export {enterTransactions, enterTransaction, isImportInProgress, Transaction};

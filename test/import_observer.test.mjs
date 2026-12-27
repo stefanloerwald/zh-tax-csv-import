@@ -10,6 +10,21 @@ function createMockElement(tagName, { id = '', className = '' } = {}) {
 		tagName: tagName.toUpperCase(),
 		id,
 		className,
+		classList: {
+			add(cls) {
+				const parts = new Set(el.className.split(/\s+/).filter(Boolean));
+				parts.add(cls);
+				el.className = [...parts].join(' ');
+			},
+			remove(cls) {
+				const parts = new Set(el.className.split(/\s+/).filter(Boolean));
+				parts.delete(cls);
+				el.className = [...parts].join(' ');
+			},
+			contains(cls) {
+				return el.className.split(/\s+/).includes(cls);
+			},
+		},
 		textContent: '',
 		children: [],
 		parent: null,
