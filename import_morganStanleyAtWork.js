@@ -41,25 +41,41 @@ const monthNameToMM = (v) => {
     }
 }
 
+const parseMorganStanleyDate = (rawDate) => {
+    if (typeof rawDate !== 'string') {
+        return null;
+    }
+    const match = rawDate.trim().match(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/);
+    if (!match) {
+        return null;
+    }
+    const day = Number(match[1]);
+    const monthKey = match[2][0].toUpperCase() + match[2].slice(1).toLowerCase();
+    const month = monthNameToMM(monthKey);
+    if (!month || day < 1 || day > 31) {
+        return null;
+    }
+    return `${String(day).padStart(2, '0')}.${month}.${match[3]}`;
+};
+
 const getVestingEvents = (inputFileContent) => {
     // Expected CSV schema: "Date,Order Number,Plan,Type,Order Status,Price,Quantity,Net Share Proceeds,Net Share Proceeds,Tax Payment Method"
     // Relevant fields: 0: Date, 6: Quantity
     const dateColumn = 0;
     const quantityColumn = 6;
     const lines = parseCsv(inputFileContent);
-    const entries = lines.filter(l => {
-        const date = l[dateColumn];
-        const dateParts = date.split('-');
-        return dateParts.length == 3;
-    }); // skip rows that don't contain a date in the date column.
-    const transactions = entries.map(entry => {
-        let date = entry[dateColumn]; // is in format 25-Jan-2024 and needs to be 'DD.MM.YYYY'
-        const dateParts = date.split('-');
-        const month = monthNameToMM(dateParts[1]);
-        date = `${dateParts[0]}.${month}.${dateParts[2]}`
+    const transactions = [];
+    for (const entry of lines) {
+        if (entry.length <= quantityColumn) {
+            continue;
+        }
+        const date = parseMorganStanleyDate(entry[dateColumn]);
+        if (!date) {
+            continue;
+        }
         const amount = parseQuantity(entry[quantityColumn]);
-        return new Transaction(amount, date);
-    })
+        transactions.push(new Transaction(amount, date));
+    }
     return transactions;
 }
 
@@ -70,19 +86,18 @@ const getSaleEvents = (inputFileContent) => {
     const planColumn = 2;
     const quantityColumn = 6;
     const lines = parseCsv(inputFileContent);
-    const entries = lines.filter(l => l[planColumn] != 'Cash').filter(l => {
-        const date = l[dateColumn];
-        const dateParts = date.split('-');
-        return dateParts.length == 3;
-    }); // skip header row and cash rows, and any row not containing a date in the first column.
-    const transactions = entries.map(entry => {
-        let date = entry[dateColumn]; // is in format 25-Jan-2024 and needs to be 'DD.MM.YYYY'
-        const dateParts = date.split('-');
-        const month = monthNameToMM(dateParts[1]);
-        date = `${dateParts[0]}.${month}.${dateParts[2]}`
+    const transactions = [];
+    for (const entry of lines) {
+        if (entry.length <= quantityColumn || entry[planColumn] == 'Cash') {
+            continue;
+        }
+        const date = parseMorganStanleyDate(entry[dateColumn]);
+        if (!date) {
+            continue;
+        }
         const amount = parseQuantity(entry[quantityColumn]);
-        return new Transaction(amount, date);
-    })
+        transactions.push(new Transaction(amount, date));
+    }
     return transactions;
 }
 
@@ -127,4 +142,4 @@ const performImport = (files, is_wv) => {
     })
 }
 
-export { startImport, performImport, getVestingEvents, getSaleEvents };
+export { startImport, performImport, parseMorganStanleyDate, getVestingEvents, getSaleEvents };
