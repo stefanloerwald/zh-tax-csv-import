@@ -7,7 +7,22 @@ class Transaction {
     }
 }
 
+const parseNumericAmount = (amount) => {
+	if (amount === null || amount === undefined) {
+		throw new Error(`Invalid transaction amount: ${amount}`);
+	}
+	if (typeof amount === 'string' && amount.trim() === '') {
+		throw new Error('Invalid transaction amount: empty string');
+	}
+	const numericAmount = Number(amount);
+	if (!Number.isFinite(numericAmount)) {
+		throw new Error(`Invalid transaction amount: ${amount}`);
+	}
+	return numericAmount;
+};
+
 const enterTransaction = async (taxYear, taxId, transaction, is_wv) => {
+	const numericAmount = parseNumericAmount(transaction.amount);
 	const headers = new Headers();
 	headers.append("Content-Type", "application/json");
 
@@ -22,10 +37,16 @@ const enterTransaction = async (taxYear, taxId, transaction, is_wv) => {
 		}),
 		headers: headers
 	});
+	if (!response.ok) {
+		throw new Error(`Failed to add row (HTTP ${response.status})`);
+	}
 	const jsonResponse = await response.json();
-	const rows = jsonResponse.view[1].dialog.tables[1].rows;
-	const addedRow = rows[rows.length - 1];
-	const rowContext = addedRow[0].context;
+	const rows = jsonResponse?.view?.[1]?.dialog?.tables?.[1]?.rows;
+	const addedRow = Array.isArray(rows) ? rows[rows.length - 1] : undefined;
+	const rowContext = addedRow?.[0]?.context;
+	if (!rowContext) {
+		throw new Error('Unexpected API response: missing row context');
+	}
 	// Set KAUF/VERKAUF
 	const typePromise = fetch(`https://zhp.services.zh.ch/api/ZHprivateTax${taxYear}/${taxId}/view/wizard.${(is_wv ? 'securities' : 'da1')}/entity`, {
 		method: "post",
@@ -33,7 +54,7 @@ const enterTransaction = async (taxYear, taxId, transaction, is_wv) => {
 			context: rowContext,
 			deleteImport: false,
 			id: `${(is_wv ? 'securities' : 'da1')}WAAdditionDivestitureDetailReason`,
-			value: (transaction.amount >= 0 ? "00" : "10") // transaction table contains purchases as positive values, and sales as negative values. Reason "00" is KAUF, "10" is VERKAUF.
+			value: (numericAmount >= 0 ? "00" : "10") // transaction table contains purchases as positive values, and sales as negative values. Reason "00" is KAUF, "10" is VERKAUF.
 		}),
 		headers: headers
 	});
@@ -44,7 +65,7 @@ const enterTransaction = async (taxYear, taxId, transaction, is_wv) => {
 			context: rowContext,
 			deleteImport: false,
 			id: `${(is_wv ? 'securities' : 'da1')}WAAdditionDivestitureDetailFaceValueQuantity`,
-			value: Math.abs(transaction.amount) // reason already handles whether it's a sale or purchase, quantity is expected to be positive.
+			value: Math.abs(numericAmount) // reason already handles whether it's a sale or purchase, quantity is expected to be positive.
 		}),
 		headers: headers
 	});
@@ -59,7 +80,12 @@ const enterTransaction = async (taxYear, taxId, transaction, is_wv) => {
 		}),
 		headers: headers
 	});
-	await Promise.all([typePromise, amountPromise, datePromise])
+	const responses = await Promise.all([typePromise, amountPromise, datePromise]);
+	for (const res of responses) {
+		if (!res.ok) {
+			throw new Error(`Failed to update transaction field (HTTP ${res.status})`);
+		}
+	}
 }
 
 const enterTransactions = (taxYear, taxId, transactions, is_wv) => {
@@ -75,12 +101,20 @@ const enterTransactions = (taxYear, taxId, transactions, is_wv) => {
             })
             .then(() => {
                 ++count;
-                progressSpan.textContent = `Imported ${count} of ${transactions.length} transactions.`;
+                if (progressSpan) {
+                    progressSpan.textContent = `Imported ${count} of ${transactions.length} transactions.`;
+                }
             });
     }
 	if (taxYear < 2025) {
-		chain.then(() => document.location.reload());
+		chain = chain.then(() => document.location.reload());
 	}
+	return chain.catch((err) => {
+		console.error('Transaction import failed:', err);
+		if (progressSpan) {
+			progressSpan.textContent = `Import failed after ${count} of ${transactions.length} transactions: ${err.message}`;
+		}
+	});
 }
 
-export {enterTransactions, Transaction};
+export {enterTransactions, enterTransaction, Transaction};
