@@ -3,7 +3,7 @@ import { enterTransactions, Transaction } from "./import_transaction.js";
 const startImport = (is_wv) => {
     let input = document.createElement("input");
     input.type = "file";
-    input.setAttribute("multiple", false);
+    input.multiple = false;
     input.setAttribute("accept", ".csv");
     input.onchange = function () {
         const file = input.files[0];

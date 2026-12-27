@@ -4,7 +4,7 @@ import * as fflate from "./node_modules/fflate/esm/browser.js";
 const startImport = (is_wv) => {
     let input = document.createElement("input");
     input.type = "file";
-    input.setAttribute("multiple", false);
+    input.multiple = false;
     input.setAttribute("accept", ".zip");
     input.onchange = async function () {
         const file = input.files[0];
