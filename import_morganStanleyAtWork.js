@@ -62,7 +62,7 @@ const getVestingEvents = (inputFileContent) => {
     return transactions;
 }
 
-const getSaleEvents = async (inputFileContent) => {
+const getSaleEvents = (inputFileContent) => {
     // Expected CSV schema: "Execution Date,Order Number,Plan,Type,Order Status,Price,Quantity,Net Amount,Net Share Proceeds,Tax Payment Method"
     // Relevant fields: 0: Execution Date, 2: Plan, 6: Quantity
     const dateColumn = 0;
@@ -126,4 +126,4 @@ const performImport = (files, is_wv) => {
     })
 }
 
-export { startImport, performImport };
+export { startImport, performImport, getSaleEvents };
