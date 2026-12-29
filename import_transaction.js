@@ -99,6 +99,23 @@ const setImportButtonsDisabled = (disabled) => {
 	}
 };
 
+const triggerUiRefresh = (is_wv) => {
+	const prefix = is_wv ? 'securities' : 'da1';
+	const slider = document.querySelector(`input[type="checkbox"][id^="slider_${prefix}WAHasAdditionDivestitureDetail"]`);
+	if (!slider) {
+		return false;
+	}
+	if (!slider.disabled) {
+		slider.click();
+		return true;
+	}
+	if (typeof Event === 'function' && typeof slider.dispatchEvent === 'function') {
+		slider.dispatchEvent(new Event('change', { bubbles: true }));
+		return true;
+	}
+	return false;
+};
+
 const enterTransactions = (taxYear, taxId, transactions, is_wv) => {
     if (importInProgress) {
         console.warn('An import is already in progress; ignoring concurrent import request.');
@@ -123,9 +140,16 @@ const enterTransactions = (taxYear, taxId, transactions, is_wv) => {
                 }
             });
     }
-	if (Number(taxYear) < 2025) {
-		chain = chain.then(() => document.location.reload());
-	}
+	chain = chain.then(() => {
+		if (count === 0) {
+			return;
+		}
+		if (Number(taxYear) < 2025) {
+			document.location.reload();
+		} else {
+			triggerUiRefresh(is_wv);
+		}
+	});
 	return chain.catch((err) => {
 		console.error('Transaction import failed:', err);
 		if (progressSpan) {
@@ -137,4 +161,4 @@ const enterTransactions = (taxYear, taxId, transactions, is_wv) => {
 	});
 }
 
-export {enterTransactions, enterTransaction, isImportInProgress, Transaction};
+export {enterTransactions, enterTransaction, triggerUiRefresh, isImportInProgress, Transaction};
