@@ -183,9 +183,14 @@ const enterTransactions = (taxYear, taxId, transactions, is_wv, retryOptions = {
         console.warn('An import is already in progress; ignoring concurrent import request.');
         return Promise.resolve(false);
     }
+
+    if (transactions.length === 0) {
+        updateProgress('No matching transactions found.');
+        return Promise.resolve();
+    }
+
     importInProgress = true;
     setImportButtonsDisabled(true);
-
     let chain = Promise.resolve();
     let count = 0;
     for (let transaction of transactions) {

@@ -19,6 +19,32 @@ const startImport = (is_wv) => {
     input.click();
 };
 
+const normalizeIsin = (value) => {
+    if (typeof value !== 'string') {
+        return '';
+    }
+    return value.replace(/^\uFEFF/, '').replace(/\s+/g, '').toUpperCase();
+};
+
+const parseIbkrTransactions = (inputFileContent, rawIsin) => {
+    const isin = normalizeIsin(rawIsin);
+    if (!isin) {
+        return [];
+    }
+    const cleaned = inputFileContent.replace(/^\uFEFF/, '');
+    const entries = cleaned
+        .split(/\r?\n/)
+        .map(line => line.split(',').map(v => v.replaceAll('"', '').trim()));
+    const matchingEntries = entries.filter(e => e.length >= 3 && normalizeIsin(e[0]) === isin);
+    return matchingEntries.map(entry => {
+        let date = entry[1]; // is in format YYYY-MM-DD;HHMMSS and needs to be 'DD.MM.YYYY'
+        const dateParts = date.split(';')[0].split('-');
+        date = `${dateParts[2]}.${dateParts[1]}.${dateParts[0]}`;
+        const amount = entry[2];
+        return new Transaction(amount, date);
+    });
+};
+
 const performImport = (inputFileContent, is_wv) => {
     // get ID from current url.
     // Structure is https://zhp.services.zh.ch/app/ZHprivateTax2024/#/${TAXID}/dialogs/securities/securities-detail
@@ -29,7 +55,7 @@ const performImport = (inputFileContent, is_wv) => {
     }
     const taxYear = taxYearMatch[1];
     const isinInput = document.querySelector(`input#${(is_wv ? 'securities' : 'da1')}WAISINNumber\\:Input`);
-    const isin = isinInput ? isinInput.value.replaceAll(' ', '') : '';
+    const isin = normalizeIsin(isinInput ? isinInput.value : '');
     if (!isin) {
         const progressSpan = document.querySelector('span#import-progress');
         if (progressSpan) {
@@ -37,16 +63,8 @@ const performImport = (inputFileContent, is_wv) => {
         }
         return;
     }
-    const entries = inputFileContent.split('\n').map(line => line.split(',').map(v => v.replaceAll('"', '')))
-    const matchingEntries = entries.filter(e => e.length >= 3 && e[0] == isin);
-    const transactions = matchingEntries.map(entry => {
-        let date = entry[1]; // is in format YYYY-MM-DD;HHMMSS and needs to be 'DD.MM.YYYY'
-        const dateParts = date.split(';')[0].split('-');
-        date = `${dateParts[2]}.${dateParts[1]}.${dateParts[0]}`
-        const amount = entry[2];
-        return new Transaction(amount, date);
-    });
+    const transactions = parseIbkrTransactions(inputFileContent, isin);
     enterTransactions(taxYear, taxId, transactions, is_wv);
 }
 
-export {startImport, performImport};
+export {startImport, performImport, normalizeIsin, parseIbkrTransactions};
