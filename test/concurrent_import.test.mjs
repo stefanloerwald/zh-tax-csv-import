@@ -87,11 +87,14 @@ test('enterTransactions releases lock and re-enables buttons even if an import f
 	};
 
 	const origError = console.error;
+	const origWarn = console.warn;
 	console.error = () => {};
+	console.warn = () => {};
 	try {
-		await enterTransactions('2025', 'demo', [new Transaction(10, '01.03.2025')], true);
+		await enterTransactions('2025', 'demo', [new Transaction(10, '01.03.2025')], true, { baseDelayMs: 0 });
 	} finally {
 		console.error = origError;
+		console.warn = origWarn;
 	}
 	assert.match(progressSpan.textContent, /network error/);
 	assert.equal(isImportInProgress(), false);
