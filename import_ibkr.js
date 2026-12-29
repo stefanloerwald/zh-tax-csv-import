@@ -1,4 +1,5 @@
 import { enterTransactions, Transaction } from "./import_transaction.js";
+import { parseCsv, parseQuantity } from "./csv.js";
 
 const startImport = (is_wv) => {
     let input = document.createElement("input");
@@ -31,16 +32,13 @@ const parseIbkrTransactions = (inputFileContent, rawIsin) => {
     if (!isin) {
         return [];
     }
-    const cleaned = inputFileContent.replace(/^\uFEFF/, '');
-    const entries = cleaned
-        .split(/\r?\n/)
-        .map(line => line.split(',').map(v => v.replaceAll('"', '').trim()));
+    const entries = parseCsv(inputFileContent);
     const matchingEntries = entries.filter(e => e.length >= 3 && normalizeIsin(e[0]) === isin);
     return matchingEntries.map(entry => {
         let date = entry[1]; // is in format YYYY-MM-DD;HHMMSS and needs to be 'DD.MM.YYYY'
         const dateParts = date.split(';')[0].split('-');
         date = `${dateParts[2]}.${dateParts[1]}.${dateParts[0]}`;
-        const amount = entry[2];
+        const amount = parseQuantity(entry[2]);
         return new Transaction(amount, date);
     });
 };

@@ -1,5 +1,6 @@
 import { Transaction, enterTransactions } from "./import_transaction.js";
 import * as fflate from "./node_modules/fflate/esm/browser.js";
+import { parseCsv, parseQuantity } from "./csv.js";
 
 const startImport = (is_wv) => {
     let input = document.createElement("input");
@@ -45,7 +46,7 @@ const getVestingEvents = (inputFileContent) => {
     // Relevant fields: 0: Date, 6: Quantity
     const dateColumn = 0;
     const quantityColumn = 6;
-    const lines = inputFileContent.split('\n').map(line => line.split(',').map(v => v.replaceAll('"', '')));
+    const lines = parseCsv(inputFileContent);
     const entries = lines.filter(l => {
         const date = l[dateColumn];
         const dateParts = date.split('-');
@@ -56,7 +57,7 @@ const getVestingEvents = (inputFileContent) => {
         const dateParts = date.split('-');
         const month = monthNameToMM(dateParts[1]);
         date = `${dateParts[0]}.${month}.${dateParts[2]}`
-        const amount = entry[quantityColumn];
+        const amount = parseQuantity(entry[quantityColumn]);
         return new Transaction(amount, date);
     })
     return transactions;
@@ -68,7 +69,7 @@ const getSaleEvents = (inputFileContent) => {
     const dateColumn = 0;
     const planColumn = 2;
     const quantityColumn = 6;
-    const lines = inputFileContent.split('\n').map(line => line.split(',').map(v => v.replaceAll('"', '')));
+    const lines = parseCsv(inputFileContent);
     const entries = lines.filter(l => l[planColumn] != 'Cash').filter(l => {
         const date = l[dateColumn];
         const dateParts = date.split('-');
@@ -79,7 +80,7 @@ const getSaleEvents = (inputFileContent) => {
         const dateParts = date.split('-');
         const month = monthNameToMM(dateParts[1]);
         date = `${dateParts[0]}.${month}.${dateParts[2]}`
-        const amount = entry[quantityColumn];
+        const amount = parseQuantity(entry[quantityColumn]);
         return new Transaction(amount, date);
     })
     return transactions;
@@ -126,4 +127,4 @@ const performImport = (files, is_wv) => {
     })
 }
 
-export { startImport, performImport, getSaleEvents };
+export { startImport, performImport, getVestingEvents, getSaleEvents };

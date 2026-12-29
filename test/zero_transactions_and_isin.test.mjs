@@ -37,8 +37,8 @@ test('parseIbkrTransactions handles case-insensitive ISIN, whitespace, UTF-8 BOM
 	assert.deepEqual(
 		tx.map((t) => ({ amount: t.amount, date: t.date })),
 		[
-			{ amount: '100', date: '14.03.2025' },
-			{ amount: '-80', date: '08.07.2025' },
+			{ amount: 100, date: '14.03.2025' },
+			{ amount: -80, date: '08.07.2025' },
 		]
 	);
 });

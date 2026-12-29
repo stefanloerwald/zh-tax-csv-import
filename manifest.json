@@ -27,6 +27,7 @@
     "https://zhp.services.zh.ch/*"
     ],
    "resources": [
+     "csv.js",
      "import_transaction.js",
      "node_modules/fflate/esm/browser.js",
      "import_ibkr.js",
