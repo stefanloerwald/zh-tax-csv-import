@@ -40,17 +40,17 @@ test('enterTransaction throws when ADD_ROW returns non-OK HTTP status', async ()
 });
 
 test('enterTransaction throws when any /entity update returns non-OK HTTP status', async () => {
-	let callIndex = 0;
-	globalThis.fetch = async (url) => {
-		callIndex++;
+	globalThis.fetch = async (url, opts) => {
 		if (url.endsWith('/table')) {
 			return makeAddRowResponse('ctx-1');
 		}
-		return { ok: callIndex !== 3, status: callIndex === 3 ? 500 : 200 };
+		const body = JSON.parse(opts.body);
+		const isAmountField = body.id.includes('FaceValueQuantity');
+		return { ok: !isAmountField, status: isAmountField ? 500 : 200 };
 	};
 
 	await assert.rejects(
-		() => enterTransaction('2025', 'demo', new Transaction(-5, '01.03.2025'), true),
+		() => enterTransaction('2025', 'demo', new Transaction(-5, '01.03.2025'), true, { baseDelayMs: 0 }),
 		/HTTP 500/
 	);
 });
@@ -73,7 +73,7 @@ test('enterTransactions reports error in progressSpan and does not reload on fai
 	globalThis.fetch = async (url) => {
 		if (url.endsWith('/table')) {
 			rowCount++;
-			if (rowCount === 2) {
+			if (rowCount >= 2) {
 				return { ok: false, status: 503 };
 			}
 			return makeAddRowResponse(`ctx-${rowCount}`);
@@ -82,16 +82,20 @@ test('enterTransactions reports error in progressSpan and does not reload on fai
 	};
 
 	const origError = console.error;
+	const origWarn = console.warn;
 	console.error = () => {};
+	console.warn = () => {};
 	try {
 		await enterTransactions(
 			'2024',
 			'demo',
 			[new Transaction(10, '01.03.2024'), new Transaction(-5, '02.03.2024')],
-			true
+			true,
+			{ baseDelayMs: 0 }
 		);
 	} finally {
 		console.error = origError;
+		console.warn = origWarn;
 	}
 
 	assert.equal(reloaded, false);
