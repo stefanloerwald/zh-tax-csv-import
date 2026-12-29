@@ -209,3 +209,33 @@ test('enterTransactions fails after exhausting retries on persistent network err
 	assert.equal(attempts, 3);
 	assert.match(progressSpan.textContent, /Import failed after 0 of 1 transactions:.*connection reset/);
 });
+
+test('enterTransaction sends /entity updates sequentially without overlapping requests', async () => {
+	let inFlight = 0;
+	let maxInFlight = 0;
+	const order = [];
+	globalThis.fetch = async (url, opts) => {
+		inFlight++;
+		maxInFlight = Math.max(maxInFlight, inFlight);
+		await new Promise((r) => setTimeout(r, 5));
+		inFlight--;
+		if (url.endsWith('/table')) {
+			order.push('ADD_ROW');
+			return makeAddRowResponse('ctx-1');
+		}
+		order.push(JSON.parse(opts.body).id);
+		return { ok: true, status: 200 };
+	};
+
+	await enterTransaction('2025', 'demo', new Transaction(11.432, '25.07.2025'), true, {
+		baseDelayMs: 0,
+	});
+
+	assert.equal(maxInFlight, 1);
+	assert.deepEqual(order, [
+		'ADD_ROW',
+		'securitiesWAAdditionDivestitureDetailReason',
+		'securitiesWAAdditionDivestitureDetailFaceValueQuantity',
+		'securitiesWAAdditionDivestitureDetailDate',
+	]);
+});

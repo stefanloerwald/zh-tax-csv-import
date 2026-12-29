@@ -97,43 +97,48 @@ const enterTransaction = async (taxYear, taxId, transaction, is_wv, retryOptions
 	if (!rowContext) {
 		throw new Error('Unexpected API response: missing row context');
 	}
-	// Set KAUF/VERKAUF
-	const typePromise = fetchWithRetry(`https://zhp.services.zh.ch/api/ZHprivateTax${taxYear}/${taxId}/view/wizard.${(is_wv ? 'securities' : 'da1')}/entity`, {
-		method: "post",
-		body: JSON.stringify({
-			context: rowContext,
-			deleteImport: false,
-			id: `${(is_wv ? 'securities' : 'da1')}WAAdditionDivestitureDetailReason`,
-			value: (numericAmount >= 0 ? "00" : "10") // transaction table contains purchases as positive values, and sales as negative values. Reason "00" is KAUF, "10" is VERKAUF.
-		}),
-		headers: headers
-	}, retryOptions);
-	// Set amount
-	const amountPromise = fetchWithRetry(`https://zhp.services.zh.ch/api/ZHprivateTax${taxYear}/${taxId}/view/wizard.${(is_wv ? 'securities' : 'da1')}/entity`, {
-		method: "post",
-		body: JSON.stringify({
-			context: rowContext,
-			deleteImport: false,
-			id: `${(is_wv ? 'securities' : 'da1')}WAAdditionDivestitureDetailFaceValueQuantity`,
-			value: Math.abs(numericAmount) // reason already handles whether it's a sale or purchase, quantity is expected to be positive.
-		}),
-		headers: headers
-	}, retryOptions);
-	// Set date
-	const datePromise = fetchWithRetry(`https://zhp.services.zh.ch/api/ZHprivateTax${taxYear}/${taxId}/view/wizard.${(is_wv ? 'securities' : 'da1')}/entity`, {
-		method: "post",
-		body: JSON.stringify({
-			context: rowContext,
-			deleteImport: false,
-			id: `${(is_wv ? 'securities' : 'da1')}WAAdditionDivestitureDetailDate`,
-			value: transaction.date // assumed to be in format DD.MM.YYYY
-		}),
-		headers: headers
-	}, retryOptions);
-	const responses = await Promise.all([typePromise, amountPromise, datePromise]);
-	for (const res of responses) {
+	const prefix = is_wv ? 'securities' : 'da1';
+	const entityUrl = `https://zhp.services.zh.ch/api/ZHprivateTax${taxYear}/${taxId}/view/wizard.${prefix}/entity`;
+	const fields = [
+		{
+			// Set KAUF/VERKAUF: purchases as positive values ("00" = KAUF), sales as negative values ("10" = VERKAUF).
+			id: `${prefix}WAAdditionDivestitureDetailReason`,
+			value: (numericAmount >= 0 ? "00" : "10"),
+		},
+		{
+			// Set amount: reason already handles purchase vs sale, quantity is expected to be positive.
+			id: `${prefix}WAAdditionDivestitureDetailFaceValueQuantity`,
+			value: Math.abs(numericAmount),
+		},
+		{
+			// Set date: assumed to be in format DD.MM.YYYY
+			id: `${prefix}WAAdditionDivestitureDetailDate`,
+			value: transaction.date,
+		},
+	];
+	// Update fields sequentially to avoid concurrent server-side session/optimistic-lock HTTP 500 errors.
+	for (const field of fields) {
+		const res = await fetchWithRetry(entityUrl, {
+			method: "post",
+			body: JSON.stringify({
+				context: rowContext,
+				deleteImport: false,
+				id: field.id,
+				value: field.value,
+			}),
+			headers: headers,
+		}, retryOptions);
 		if (!res.ok) {
-			throw new Error(`Failed to update transaction field (HTTP ${res.status})`);
+			let bodyPreview = '';
+			try {
+				bodyPreview = res.text ? (await res.text()).slice(0, 300) : '';
+			} catch {
+				// ignore body read errors
+			}
+			if (bodyPreview) {
+				console.error(`Failed to update ${field.id} (HTTP ${res.status}):`, bodyPreview);
+			}
+			throw new Error(`Failed to update transaction field ${field.id} (HTTP ${res.status})`);
 		}
 	}
 }
