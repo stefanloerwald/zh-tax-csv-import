@@ -27,6 +27,23 @@ const normalizeIsin = (value) => {
     return value.replace(/^\uFEFF/, '').replace(/\s+/g, '').toUpperCase();
 };
 
+const parseIbkrDate = (rawDate) => {
+    if (typeof rawDate !== 'string') {
+        return null;
+    }
+    const datePart = rawDate.trim().split(';')[0];
+    const match = datePart.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) {
+        return null;
+    }
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    if (month < 1 || month > 12 || day < 1 || day > 31) {
+        return null;
+    }
+    return `${match[3]}.${match[2]}.${match[1]}`;
+};
+
 const parseIbkrTransactions = (inputFileContent, rawIsin) => {
     const isin = normalizeIsin(rawIsin);
     if (!isin) {
@@ -34,13 +51,17 @@ const parseIbkrTransactions = (inputFileContent, rawIsin) => {
     }
     const entries = parseCsv(inputFileContent);
     const matchingEntries = entries.filter(e => e.length >= 3 && normalizeIsin(e[0]) === isin);
-    return matchingEntries.map(entry => {
-        let date = entry[1]; // is in format YYYY-MM-DD;HHMMSS and needs to be 'DD.MM.YYYY'
-        const dateParts = date.split(';')[0].split('-');
-        date = `${dateParts[2]}.${dateParts[1]}.${dateParts[0]}`;
+    const transactions = [];
+    for (const entry of matchingEntries) {
+        const date = parseIbkrDate(entry[1]);
+        if (!date) {
+            console.warn(`Skipping IBKR entry with invalid date: ${entry[1]}`);
+            continue;
+        }
         const amount = parseQuantity(entry[2]);
-        return new Transaction(amount, date);
-    });
+        transactions.push(new Transaction(amount, date));
+    }
+    return transactions;
 };
 
 const performImport = (inputFileContent, is_wv) => {
@@ -65,4 +86,4 @@ const performImport = (inputFileContent, is_wv) => {
     enterTransactions(taxYear, taxId, transactions, is_wv);
 }
 
-export {startImport, performImport, normalizeIsin, parseIbkrTransactions};
+export {startImport, performImport, normalizeIsin, parseIbkrDate, parseIbkrTransactions};
