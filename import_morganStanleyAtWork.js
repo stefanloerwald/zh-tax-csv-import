@@ -2,6 +2,31 @@ import { Transaction, enterTransactions } from "./import_transaction.js";
 import * as fflate from "./node_modules/fflate/esm/browser.js";
 import { parseCsv, parseQuantity } from "./csv.js";
 
+const extractZipFiles = (zipBuffer) => {
+    const unzipped = fflate.unzipSync(zipBuffer);
+    return Object.keys(unzipped)
+        .filter(filename => unzipped[filename].length > 0)
+        .map(filename => new File([unzipped[filename]], filename));
+};
+
+const findReportFile = (files, targetName) => {
+    return files.find(f => {
+        const parts = f.name.split(/[\\/]/);
+        if (parts.includes('__MACOSX')) {
+            return false;
+        }
+        const basename = parts[parts.length - 1];
+        return !basename.startsWith('._') && basename === targetName;
+    });
+};
+
+const readFileAsText = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => resolve(e.target.result);
+    reader.onerror = () => reject(reader.error || new Error(`Failed to read file: ${file.name}`));
+    reader.readAsText(file, "UTF-8");
+});
+
 const startImport = (is_wv) => {
     let input = document.createElement("input");
     input.type = "file";
@@ -13,12 +38,19 @@ const startImport = (is_wv) => {
             return;
         }
 
-        const zipBuffer = new Uint8Array(await file.arrayBuffer());
-        const unzipped = fflate.unzipSync(zipBuffer);
-        const fileArray = Object.keys(unzipped)
-            .filter(filename => unzipped[filename].length > 0)
-            .map(filename => new File([unzipped[filename]], filename));
-        performImport(fileArray, is_wv);
+        let fileArray;
+        try {
+            const zipBuffer = new Uint8Array(await file.arrayBuffer());
+            fileArray = extractZipFiles(zipBuffer);
+        } catch (err) {
+            console.error('Failed to extract Morgan Stanley ZIP archive:', err);
+            const progressSpan = document.querySelector('span#import-progress');
+            if (progressSpan) {
+                progressSpan.textContent = `Failed to read ZIP file: ${err.message}`;
+            }
+            return;
+        }
+        await performImport(fileArray, is_wv);
     };
     input.click();
 }
@@ -110,36 +142,27 @@ const performImport = (files, is_wv) => {
         return;
     }
     const taxYear = taxYearMatch[1];
-    let resolveVesting = undefined;
-    const vestingPromise = new Promise(r => { resolveVesting = r });
-    let resolveSales = undefined;
-    let salesPromise = new Promise(r => { resolveSales = r });
-    const releasesFile = files.find(f => f.name == "Releases Net Shares Report.csv")
-    if (releasesFile) {
-        // Extract vesting events from "Releases Net Shares Report.csv"
-        const readerVesting = new FileReader();
-        readerVesting.onload = (e) => {
-            resolveVesting(getVestingEvents(e.target.result));
-        };
-        readerVesting.readAsText(releasesFile, "UTF-8");
-    } else {
-        resolveVesting([]);
-    }
+    const releasesFile = findReportFile(files, "Releases Net Shares Report.csv");
+    const vestingPromise = releasesFile
+        ? readFileAsText(releasesFile).then(getVestingEvents)
+        : Promise.resolve([]);
+
     // Extract sale events from "Withdrawals Report.csv"
-    const withdrawalsFile = files.find(f => f.name == "Withdrawals Report.csv")
-    if (withdrawalsFile) {
-        const readerWithdrawals = new FileReader();
-        readerWithdrawals.onload = (e) => {
-            resolveSales(getSaleEvents(e.target.result));
-        };
-        readerWithdrawals.readAsText(withdrawalsFile, "UTF-8");
-    } else {
-        resolveSales([]);
-    }
-    Promise.all([vestingPromise, salesPromise]).then(([vestings, sales]) => {
+    const withdrawalsFile = findReportFile(files, "Withdrawals Report.csv");
+    const salesPromise = withdrawalsFile
+        ? readFileAsText(withdrawalsFile).then(getSaleEvents)
+        : Promise.resolve([]);
+
+    return Promise.all([vestingPromise, salesPromise]).then(([vestings, sales]) => {
         const transactions = [vestings, sales].flat();
         enterTransactions(taxYear, taxId, transactions, is_wv);
-    })
+    }).catch((err) => {
+        console.error('Failed to read Morgan Stanley report files:', err);
+        const progressSpan = document.querySelector('span#import-progress');
+        if (progressSpan) {
+            progressSpan.textContent = `Failed to read report files: ${err.message}`;
+        }
+    });
 }
 
-export { startImport, performImport, parseMorganStanleyDate, getVestingEvents, getSaleEvents };
+export { startImport, findReportFile, extractZipFiles, readFileAsText, performImport, parseMorganStanleyDate, getVestingEvents, getSaleEvents };
